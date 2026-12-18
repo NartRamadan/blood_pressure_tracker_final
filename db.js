@@ -1,10 +1,11 @@
 const mysql = require('mysql2');
 
 let pool = mysql.createPool({
-    host:		'localhost'		,
-    user:		'root'		,
-    password:	''	,
-    database:	'blood_pressure_db'	,
+    // From environment variables (docker-compose.yml); defaults keep the old local setup working
+    host:		process.env.DB_HOST     || 'localhost',
+    user:		process.env.DB_USER     || 'root',
+    password:	process.env.DB_PASSWORD ?? '',
+    database:	process.env.DB_NAME     || 'blood_pressure_db',
     waitForConnections: true,
     connectionLimit: 10,
     maxIdle: 10, // max idle connections, the default value is the same as `connectionLimit`

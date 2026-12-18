@@ -1,7 +1,7 @@
 async function AddUser(req,res,next){
     let name   = req.body.name;
 
-    const Query = `INSERT INTO Users (name) VALUES('${name}')`;
+    const Query = `INSERT INTO users (name) VALUES('${name}')`;
     // console.log(Query);
     const promisePool = db_pool.promise();
     let rows=[];

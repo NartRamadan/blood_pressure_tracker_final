@@ -1,0 +1,12 @@
+# Installed inside the image by npm ci; a Windows copy must not overwrite it
+node_modules
+.git
+.gitignore
+.idea
+.github
+.env
+.env.*
+.dockerignore
+Dockerfile
+docker-compose.yml
+*.md

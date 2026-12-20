@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      # .env is not in git. Make one for this run only, with random passwords.
+      # The passwords live only on the CI machine, which is deleted after the run.
+      - name: Create a throwaway .env
+        run: |
+          {
+            echo "DB_ROOT_PASSWORD=$(openssl rand -hex 16)"
+            echo "DB_USER=ci_user"
+            echo "DB_PASSWORD=$(openssl rand -hex 16)"
+          } > .env
+
+      # docker-compose.yml joins the shared network "web" (external), so it must exist.
+      - name: Create the shared network
+        run: docker network create web
+
+      # Build the app and start MySQL + app with the real compose file.
+      # --wait: wait until db is healthy and app is running.
+      - name: Build and start
+        run: docker compose up -d --build --wait
+
+      # The app needs a few seconds after start to listen on 3000. Retry for 60 seconds.
+      - name: Test that the app reads from the database
+        run: |
+          for i in $(seq 1 30); do
+            body=$(curl -s http://127.0.0.1:3000/User/ || true)
+            if echo "$body" | grep -q '"msg":"ok"'; then
+              echo "OK: $body"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "No good answer from /User/. Last body: $body"
+          exit 1
+
+      - name: Test the pages
+        run: |
+          for p in /Report /UserMeasurementsManger /UserMeasurementsHistory /api-docs/; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:3000$p")
+            echo "$p -> $code"
+            [ "$code" = "200" ]
+          done
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop and delete the test data
+        if: always()
+        run: docker compose down -v

@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 module.exports = router;
 
-const User_Mid=require("../middleware/User_Mid")
+const User_Mid=require("../Middleware/User_Mid")
 
 router.post('/AddUser',[User_Mid.AddUser], (req, res) => {
     if(req.success){

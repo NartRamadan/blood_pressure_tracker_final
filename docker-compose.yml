@@ -1,0 +1,51 @@
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: blood_pressure_db
+      MYSQL_USER: ${DB_USER:?set DB_USER in .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      # Named volume: the data survives "docker compose down" (not "down -v").
+      - db-data:/var/lib/mysql
+      # Runs ONCE, only when the data volume is empty (first start).
+      - ./SQL/blood_pressure_db(1).sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      # TCP (-h 127.0.0.1), not the socket: the temporary init server has no network,
+      # so the check passes only when the real server is up.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    # No "ports:": only the app reaches the database, over the compose network.
+
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      # Only this machine reaches it directly. From outside, use the proxy.
+      - "127.0.0.1:3000:3000"
+    networks:
+      default:      # to reach the db
+      web:          # to be reached by the proxy
+        aliases:
+          - bp
+    environment:
+      DB_HOST: db          # the service name above is the host name
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: blood_pressure_db
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
+
+networks:
+  # Created once: docker network create web. The db is NOT on it.
+  web:
+    external: true
